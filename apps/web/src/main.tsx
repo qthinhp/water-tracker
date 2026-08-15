@@ -8,6 +8,9 @@ import "@fontsource/nunito/600.css";
 import "@fontsource/nunito/700.css";
 import "./theme.css";
 import App from "./App";
+import { registerServiceWorker } from "./lib/install";
+
+registerServiceWorker();
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>

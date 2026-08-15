@@ -5,6 +5,7 @@ import { KawaiiCat } from "../art/KawaiiCat";
 import { confetti } from "../lib/confetti";
 import { flushQueue, pendingCount } from "../lib/queue";
 import { EventRow, mood, supabase } from "../lib/supabase";
+import InstallCard from "./InstallCard";
 
 export default function Today() {
   const [total, setTotal] = useState(0);
@@ -106,6 +107,8 @@ export default function Today() {
           🧪 Pretend I tapped a sticker
         </button>
       )}
+
+      <InstallCard />
 
       <section className="sticker">
         <span className="label">Today's sips</span>
