@@ -16,6 +16,12 @@ do $$ begin
   end if;
 end $$;
 
+-- Supabase keeps extensions OUT of the public schema. Mirroring that here is
+-- what makes this shim catch "function ... does not exist" failures that
+-- otherwise only appear on the real platform (see migration 0003).
+create schema if not exists extensions;
+create extension if not exists pgcrypto with schema extensions;
+
 create schema if not exists auth;
 
 create table if not exists auth.users (
