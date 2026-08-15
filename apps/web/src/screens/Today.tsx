@@ -1,0 +1,127 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Link, useNavigate } from "react-router-dom";
+import { BottleScene } from "../art/BottleScene";
+import { KawaiiCat } from "../art/KawaiiCat";
+import { confetti } from "../lib/confetti";
+import { flushQueue, pendingCount } from "../lib/queue";
+import { EventRow, mood, supabase } from "../lib/supabase";
+
+export default function Today() {
+  const [total, setTotal] = useState(0);
+  const [goal, setGoal] = useState<number | null>(null);
+  const [events, setEvents] = useState<EventRow[]>([]);
+  const [pending, setPending] = useState(0);
+  const prevTotal = useRef<number | null>(null);
+  const navigate = useNavigate();
+
+  const refresh = useCallback(async () => {
+    await flushQueue();
+    const [{ data: summary }, { data: rows }] = await Promise.all([
+      supabase.rpc("today_summary"),
+      supabase
+        .from("events")
+        .select("id, value, occurred_at, source, client_event_id")
+        .gte("occurred_at", new Date(Date.now() - 36 * 3600e3).toISOString())
+        .order("occurred_at", { ascending: false })
+        .limit(30),
+    ]);
+    if (summary?.[0]) {
+      const newTotal = Number(summary[0].total);
+      const newGoal = summary[0].goal !== null ? Number(summary[0].goal) : null;
+      if (newGoal && prevTotal.current !== null && prevTotal.current < newGoal && newTotal >= newGoal) {
+        confetti();
+      }
+      prevTotal.current = newTotal;
+      setTotal(newTotal);
+      setGoal(newGoal);
+    }
+    setEvents((rows as EventRow[]) ?? []);
+    setPending(pendingCount());
+  }, []);
+
+  useEffect(() => {
+    void refresh();
+    const onVisible = () => document.visibilityState === "visible" && void refresh();
+    document.addEventListener("visibilitychange", onVisible);
+    return () => document.removeEventListener("visibilitychange", onVisible);
+  }, [refresh]);
+
+  const manualAdd = async (ml: number) => {
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) return;
+    await supabase.from("events").insert({
+      user_id: user.id,
+      metric_type_id: 1, // water (seeded first)
+      value: ml,
+      source: "manual",
+      client_event_id: crypto.randomUUID(),
+    });
+    void refresh();
+  };
+
+  const pct = goal ? Math.round((total / goal) * 100) : 0;
+  const m = mood(goal ? pct : total > 0 ? 30 : 0);
+
+  return (
+    <div className="shell">
+      <header className="topbar">
+        <span className="brand">💧 Today</span>
+        <nav>
+          <Link className="iconbtn" to="/history" aria-label="History">📊</Link>
+          <Link className="iconbtn" to="/bottles/new" aria-label="New sticker">✨</Link>
+          <Link className="iconbtn" to="/settings" aria-label="Settings">⚙️</Link>
+        </nav>
+      </header>
+
+      <BottleScene totalMl={total} goalMl={goal} mood={m.cat} />
+
+      <div className="center">
+        <div className="bignum nums">{(total / 1000).toFixed(2)}L</div>
+        <p className="hint">
+          {goal
+            ? pct >= 100
+              ? "goal reached — Bubbles is saved! 🎉"
+              : `${pct}% of the way to saving Bubbles`
+            : <>no goal yet — <Link to="/settings">set one</Link> to start the rescue</>}
+        </p>
+      </div>
+
+      <div className="sticker row">
+        <KawaiiCat mood={m.cat} size={56} />
+        <p style={{ margin: 0, flex: 1 }}>{m.line}</p>
+      </div>
+
+      {pending > 0 && (
+        <p className="hint center">📶 {pending} sip{pending > 1 ? "s" : ""} saved — will sync when you're online</p>
+      )}
+
+      <div className="chips">
+        <button className="chip" onClick={() => manualAdd(250)}>+ Glass 250</button>
+        <button className="chip" onClick={() => manualAdd(500)}>+ Bottle 500</button>
+        <button className="chip" onClick={() => manualAdd(750)}>+ Big 750</button>
+      </div>
+
+      {import.meta.env.DEV && (
+        <button className="btn secondary" onClick={() => navigate("/t/mock01")}>
+          🧪 Pretend I tapped a sticker
+        </button>
+      )}
+
+      <section className="sticker">
+        <span className="label">Today's sips</span>
+        {events.length === 0 ? (
+          <p className="hint center" style={{ padding: "10px 0" }}>
+            No sips yet — Bubbles is counting on you 🥺
+          </p>
+        ) : (
+          events.map((e) => (
+            <div className="siprow" key={e.id}>
+              <span>{e.source === "manual" ? "✍️" : "📡"} {e.value}ml</span>
+              <time>{new Date(e.occurred_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</time>
+            </div>
+          ))
+        )}
+      </section>
+    </div>
+  );
+}

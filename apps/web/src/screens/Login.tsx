@@ -1,0 +1,81 @@
+import { FormEvent, useState } from "react";
+import { KawaiiCat } from "../art/KawaiiCat";
+import { supabase } from "../lib/supabase";
+
+// Email magic-code sign-in: nothing to remember, easy for everyone.
+export default function Login() {
+  const [email, setEmail] = useState("");
+  const [code, setCode] = useState("");
+  const [sent, setSent] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    setBusy(true);
+    setErr(null);
+    if (!sent) {
+      const { error } = await supabase.auth.signInWithOtp({ email: email.trim() });
+      if (error) setErr(error.message);
+      else setSent(true);
+    } else {
+      const { error } = await supabase.auth.verifyOtp({
+        email: email.trim(),
+        token: code.trim(),
+        type: "email",
+      });
+      if (error) setErr("That code didn't work — double-check your inbox and try again!");
+    }
+    setBusy(false);
+  };
+
+  return (
+    <div className="shell" style={{ justifyContent: "center" }}>
+      <div className="center stack" style={{ alignItems: "center" }}>
+        <KawaiiCat mood="happy" size={130} />
+        <h1>Water Tracker</h1>
+        <p className="hint">
+          Tap your bottle. Fill it up. Save Bubbles. <br />
+          That's the whole game. 🐱💧
+        </p>
+      </div>
+
+      <form className="sticker stack" onSubmit={submit}>
+        <div className="field">
+          <span className="label">Your email</span>
+          <input
+            type="email"
+            placeholder="you@example.com"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            disabled={sent}
+            autoComplete="email"
+            required
+          />
+        </div>
+        {sent && (
+          <div className="field">
+            <span className="label">Magic code (check your inbox ✉️)</span>
+            <input
+              inputMode="numeric"
+              placeholder="123456"
+              value={code}
+              onChange={(e) => setCode(e.target.value)}
+              autoComplete="one-time-code"
+              required
+            />
+          </div>
+        )}
+        {err && <p className="hint" style={{ color: "var(--danger)" }}>{err}</p>}
+        <button className="btn" disabled={busy || !email.includes("@") || (sent && code.length < 6)}>
+          {busy ? "One sec…" : sent ? "Let me in ✨" : "Send me a magic code"}
+        </button>
+        {sent && (
+          <button type="button" className="linkish" onClick={() => void supabase.auth.signInWithOtp({ email: email.trim() })}>
+            Didn't get it? Send another
+          </button>
+        )}
+      </form>
+    </div>
+  );
+}

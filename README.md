@@ -1,17 +1,34 @@
 # Water Tracker
 
-NFC-sticker hydration tracker. Design doc: [`docs/APPROACH.md`](docs/APPROACH.md).
+Tap the NFC sticker on your bottle → the website opens → your drink is logged
+and Bubbles the cat floats a little higher. Hit your daily goal and you save
+her. 🐱💧 Design doc: [`docs/APPROACH.md`](docs/APPROACH.md).
+
+**The product is a website** (installable PWA) — no app store, nothing for
+friends to install: the sticker on the bottle IS the app's front door
+(`/t/{code}` opens in the phone browser on both iPhone and Android).
 
 ```
-apps/mobile/    Expo React Native app (TypeScript)
-apps/web/       Landing page + /t/{code} route + Universal/App Links files
-supabase/       SQL schema + RPCs (migrations/) and edge functions
+apps/web/       THE PRODUCT — React + Vite + TS web app, sticker-style UI
+apps/mobile/    earlier React Native prototype (kept for reference)
+supabase/       tested Postgres schema, RPCs, edge function + test suite
+preview/        early design mock (superseded by apps/web)
 ```
 
-**Built to be fully testable before the NFC stickers arrive** — `NFC_MOCK_MODE`
-in `apps/mobile/src/lib/nfc.ts` plus the in-app "Simulate sticker scan" button
-exercise the exact same code path a real tag will (deep link → link/log →
-confirm → sync).
+## Quick start — web app
+
+```bash
+cd apps/web
+cp .env.example .env      # paste your Supabase URL + anon key (see below)
+npm install
+npm run dev               # local dev at http://localhost:5173
+npm run build             # typecheck + production build (deploy dist/)
+```
+
+Deploy `apps/web` to Vercel or Cloudflare Pages (SPA rewrites are in
+`vercel.json`). Write your stickers to `https://YOUR-DOMAIN/t/{code}` — on
+Android Chrome the site writes stickers itself (Web NFC); on iPhone use the
+free NFC Tools app once per sticker (Write → URL, then Other → Lock tag).
 
 ## Setup
 
