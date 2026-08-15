@@ -1,12 +1,17 @@
-// Cloudflare Workers config: static-assets-only deploy of the built site.
-// `npx wrangler deploy` uploads dist/ — no worker script needed (yet; the
-// daily-notification cron can live here later).
+// Cloudflare Worker: serves the built site and runs the evening check-in cron.
 {
   "name": "water-tracker",
+  "main": "worker/index.ts",
   "compatibility_date": "2026-01-01",
   "assets": {
     "directory": "./dist",
+    "binding": "ASSETS",
     // Unknown paths (e.g. /t/abc123 sticker links) serve the app shell.
     "not_found_handling": "single-page-application"
-  }
+  },
+  "triggers": {
+    // Every 15 minutes; the database decides whose local evening it is.
+    "crons": ["*/15 * * * *"]
+  },
+  "observability": { "enabled": true }
 }

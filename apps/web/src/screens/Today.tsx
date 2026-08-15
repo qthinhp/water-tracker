@@ -12,12 +12,13 @@ export default function Today() {
   const [goal, setGoal] = useState<number | null>(null);
   const [events, setEvents] = useState<EventRow[]>([]);
   const [pending, setPending] = useState(0);
+  const [bottleCount, setBottleCount] = useState<number | null>(null);
   const prevTotal = useRef<number | null>(null);
   const navigate = useNavigate();
 
   const refresh = useCallback(async () => {
     await flushQueue();
-    const [{ data: summary }, { data: rows }] = await Promise.all([
+    const [{ data: summary }, { data: rows }, { count }] = await Promise.all([
       supabase.rpc("today_summary"),
       supabase
         .from("events")
@@ -25,7 +26,9 @@ export default function Today() {
         .gte("occurred_at", new Date(Date.now() - 36 * 3600e3).toISOString())
         .order("occurred_at", { ascending: false })
         .limit(30),
+      supabase.from("user_bottles").select("*", { count: "exact", head: true }).eq("is_active", true),
     ]);
+    setBottleCount(count ?? 0);
     if (summary?.[0]) {
       const newTotal = Number(summary[0].total);
       const newGoal = summary[0].goal !== null ? Number(summary[0].goal) : null;
@@ -60,6 +63,11 @@ export default function Today() {
     void refresh();
   };
 
+  const deleteSip = async (id: string) => {
+    await supabase.from("events").delete().eq("id", id);
+    void refresh();
+  };
+
   const pct = goal ? Math.round((total / goal) * 100) : 0;
   const m = mood(goal ? pct : total > 0 ? 30 : 0);
 
@@ -69,7 +77,7 @@ export default function Today() {
         <span className="brand">💧 Today</span>
         <nav>
           <Link className="iconbtn" to="/history" aria-label="History">📊</Link>
-          <Link className="iconbtn" to="/bottles/new" aria-label="New sticker">✨</Link>
+          <Link className="iconbtn" to="/bottles" aria-label="My bottles">🍶</Link>
           <Link className="iconbtn" to="/settings" aria-label="Settings">⚙️</Link>
         </nav>
       </header>
@@ -91,6 +99,24 @@ export default function Today() {
         <KawaiiCat mood={m.cat} size={56} />
         <p style={{ margin: 0, flex: 1 }}>{m.line}</p>
       </div>
+
+      {/* First run: don't leave a new arrival staring at an empty screen. */}
+      {(!goal || bottleCount === 0) && (
+        <div className="sticker stack">
+          <span className="label">Finish setting up</span>
+          {!goal && (
+            <Link className="btn" to="/settings">1 · Pick your daily goal 🎯</Link>
+          )}
+          {bottleCount === 0 && (
+            <Link className={`btn ${goal ? "" : "secondary"}`} to="/bottles/new">
+              {goal ? "Set up your bottle sticker ✨" : "2 · Set up your bottle sticker ✨"}
+            </Link>
+          )}
+          <p className="hint" style={{ margin: 0 }}>
+            No sticker yet? You can still log sips with the buttons above.
+          </p>
+        </div>
+      )}
 
       {pending > 0 && (
         <p className="hint center">📶 {pending} sip{pending > 1 ? "s" : ""} saved — will sync when you're online</p>
@@ -119,8 +145,18 @@ export default function Today() {
         ) : (
           events.map((e) => (
             <div className="siprow" key={e.id}>
-              <span>{e.source === "manual" ? "✍️" : "📡"} {e.value}ml</span>
-              <time>{new Date(e.occurred_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</time>
+              <span className="nums">{e.source === "manual" ? "✍️" : "📡"} {e.value}ml</span>
+              <span className="row" style={{ gap: 8 }}>
+                <time>{new Date(e.occurred_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</time>
+                <button
+                  className="linkish danger"
+                  style={{ textDecoration: "none", fontSize: 17, padding: "2px 6px" }}
+                  aria-label={`Delete ${e.value}ml sip`}
+                  onClick={() => deleteSip(e.id)}
+                >
+                  ×
+                </button>
+              </span>
             </div>
           ))
         )}

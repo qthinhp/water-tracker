@@ -1,13 +1,14 @@
 import { useEffect, useState } from "react";
 import { BrowserRouter, Route, Routes, useLocation } from "react-router-dom";
 import type { Session } from "@supabase/supabase-js";
-import { supabase } from "./lib/supabase";
+import { supabase, syncTimezone } from "./lib/supabase";
 import Login from "./screens/Login";
 import Today from "./screens/Today";
 import ScanRoute from "./screens/ScanRoute";
 import History from "./screens/History";
 import Settings from "./screens/Settings";
 import RegisterBottle from "./screens/RegisterBottle";
+import Bottles from "./screens/Bottles";
 import { KawaiiCat } from "./art/KawaiiCat";
 
 function Ambient() {
@@ -49,6 +50,7 @@ function Gate({ session }: { session: Session | null }) {
       <Route path="/t/:code" element={<ScanRoute />} />
       <Route path="/history" element={<History />} />
       <Route path="/settings" element={<Settings />} />
+      <Route path="/bottles" element={<Bottles />} />
       <Route path="/bottles/new" element={<RegisterBottle />} />
       <Route path="*" element={<Today />} />
     </Routes>
@@ -63,9 +65,11 @@ export default function App() {
     supabase.auth.getSession().then(({ data }) => {
       setSession(data.session);
       setBooted(true);
+      if (data.session) void syncTimezone();
     });
     const { data: sub } = supabase.auth.onAuthStateChange((_e, s) => {
       setSession(s);
+      if (s) void syncTimezone();
       // Resume an interrupted sticker tap right after sign-in.
       const resume = sessionStorage.getItem("resume-scan");
       if (s && resume) {

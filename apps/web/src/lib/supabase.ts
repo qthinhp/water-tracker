@@ -15,6 +15,22 @@ export type EventRow = {
 
 export type DayRow = { day: string; total: number; goal: number | null };
 
+/**
+ * Keep the profile's timezone matching the device.
+ * "Today" is computed in the user's timezone server-side, so a stale value
+ * (the column defaults to UTC) silently buckets sips into the wrong day.
+ */
+export async function syncTimezone(): Promise<void> {
+  const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  if (!tz) return;
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) return;
+  const { data } = await supabase.from("profiles").select("timezone").eq("id", user.id).maybeSingle();
+  if (data && data.timezone !== tz) {
+    await supabase.from("profiles").update({ timezone: tz }).eq("id", user.id);
+  }
+}
+
 /** The rescue story, keyed to progress percent. */
 export function mood(pct: number): {
   cat: import("../art/KawaiiCat").CatMood;

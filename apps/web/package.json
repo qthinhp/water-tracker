@@ -7,7 +7,8 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build && node scripts/build-sw.mjs",
     "preview": "vite preview",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test:push": "node --experimental-strip-types worker/webpush.test.mjs"
   },
   "dependencies": {
     "@fontsource/baloo-2": "^5.2.0",
@@ -21,6 +22,7 @@
     "@types/react": "^19.1.0",
     "@types/react-dom": "^19.1.0",
     "@vitejs/plugin-react": "^5.0.0",
+    "http_ece": "^1.2.1",
     "typescript": "~5.9.0",
     "vite": "^7.0.0"
   }

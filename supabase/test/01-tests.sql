@@ -214,5 +214,72 @@ begin
   assert oldest_total = 0, 'history must zero-fill days with no events';
 end $$;
 
+-- ---------------------------------------------------------------------------
+-- 10. due_daily_summaries: only subscribed users, only inside their local
+--     window, only once per local day, and locked away from clients.
+-- ---------------------------------------------------------------------------
+reset role;
+select set_config('request.jwt.claim.sub', '', false);
+
+-- Alice opts in to push; her notify time is "one minute ago" in her timezone.
+insert into public.push_subscriptions (user_id, endpoint, p256dh, auth)
+values ('11111111-1111-1111-1111-111111111111', 'https://push.example/alice', 'k', 'a');
+
+update public.profiles
+set notify_at = ((now() at time zone 'Asia/Ho_Chi_Minh') - interval '1 minute')::time,
+    last_summary_date = null
+where id = '11111111-1111-1111-1111-111111111111';
+
+-- Bob is inside his window too, but never subscribed -> must NOT appear.
+update public.profiles
+set notify_at = (now() at time zone timezone)::time,
+    last_summary_date = null
+where id = '22222222-2222-2222-2222-222222222222';
+
+do $$
+declare n int; r record;
+begin
+  select count(*) into n from public.due_daily_summaries(15);
+  assert n = 1, format('expected exactly 1 due user (alice), got %s', n);
+
+  select * into r from public.due_daily_summaries(15) limit 1;
+  assert r.user_id = '11111111-1111-1111-1111-111111111111', 'due user should be alice';
+  assert r.total = 875, format('due total for alice: expected 875, got %s', r.total);
+  assert r.goal = 2500, 'due goal for alice: expected 2500';
+end $$;
+
+-- Once marked sent for her local day she drops out (no double sends).
+update public.profiles
+set last_summary_date = (now() at time zone 'Asia/Ho_Chi_Minh')::date
+where id = '11111111-1111-1111-1111-111111111111';
+
+do $$
+declare n int;
+begin
+  select count(*) into n from public.due_daily_summaries(15);
+  assert n = 0, format('already-summarised user must not repeat, got %s', n);
+end $$;
+
+-- Clients must not be able to enumerate other people's due notifications.
+set role authenticated;
+select set_config('request.jwt.claim.sub', '11111111-1111-1111-1111-111111111111', false);
+do $$
+begin
+  begin
+    perform public.due_daily_summaries(15);
+    raise exception 'due_daily_summaries should be denied to authenticated role';
+  exception when insufficient_privilege then null;
+  end;
+end $$;
+
+-- And a user only ever sees their own push subscriptions.
+do $$ begin
+  assert (select count(*) from public.push_subscriptions) = 1, 'alice sees her own subscription';
+end $$;
+select set_config('request.jwt.claim.sub', '22222222-2222-2222-2222-222222222222', false);
+do $$ begin
+  assert (select count(*) from public.push_subscriptions) = 0, 'bob must not see alice''s subscription';
+end $$;
+
 reset role;
 select 'ALL BACKEND TESTS PASSED ✅' as result;

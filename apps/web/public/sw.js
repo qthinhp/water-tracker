@@ -38,6 +38,41 @@ self.addEventListener("activate", (event) => {
   );
 });
 
+// ---------------------------------------------------------------------------
+// Daily check-in notification
+// ---------------------------------------------------------------------------
+self.addEventListener("push", (event) => {
+  let data = {};
+  try {
+    data = event.data ? event.data.json() : {};
+  } catch {
+    data = { body: event.data ? event.data.text() : "" };
+  }
+  const title = data.title || "Water Tracker";
+  event.waitUntil(
+    self.registration.showNotification(title, {
+      body: data.body || "How's Bubbles doing today?",
+      icon: "/icon-192.png",
+      badge: "/icon-192.png",
+      tag: data.tag || "daily-summary", // replaces, never stacks up
+      data: { url: data.url || "/" },
+    }),
+  );
+});
+
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  const target = event.notification.data?.url || "/";
+  event.waitUntil(
+    self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((wins) => {
+      for (const w of wins) {
+        if (w.url.includes(self.location.origin)) return w.focus();
+      }
+      return self.clients.openWindow(target);
+    }),
+  );
+});
+
 self.addEventListener("fetch", (event) => {
   const { request } = event;
   if (request.method !== "GET") return;

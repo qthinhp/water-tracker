@@ -1,8 +1,78 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { supabase } from "../lib/supabase";
+import {
+  currentSubscription, disablePush, enablePush, pushConfigured, pushSupported,
+  sendTestNotification,
+} from "../lib/push";
+import { isIos, isStandalone } from "../lib/install";
 
 const GOALS = [1500, 2000, 2500, 3000];
+
+function NotificationsCard() {
+  const [on, setOn] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<string | null>(null);
+
+  useEffect(() => {
+    void currentSubscription().then((s) => setOn(!!s));
+  }, []);
+
+  if (!pushSupported()) return null;
+
+  // iOS only exposes push to sites installed on the home screen.
+  const iosNeedsInstall = isIos() && !isStandalone();
+
+  const toggle = async () => {
+    setBusy(true);
+    setMsg(null);
+    if (on) {
+      await disablePush();
+      setOn(false);
+      setMsg("Evening check-ins turned off.");
+    } else {
+      const err = await enablePush();
+      if (err) setMsg(err);
+      else {
+        setOn(true);
+        setMsg("Done! Bubbles will check in each evening. 🐱");
+      }
+    }
+    setBusy(false);
+  };
+
+  return (
+    <section className="sticker stack">
+      <span className="label">Evening check-in</span>
+      <p className="hint" style={{ margin: 0 }}>
+        A gentle nudge at your chosen time telling you whether Bubbles made it out today.
+      </p>
+
+      {iosNeedsInstall ? (
+        <p className="hint" style={{ margin: 0 }}>
+          On iPhone, add this site to your home screen first (Share ⬆️ → Add to Home Screen),
+          then come back here to switch it on.
+        </p>
+      ) : !pushConfigured() ? (
+        <p className="hint" style={{ margin: 0 }}>
+          Not switched on for this site yet — the owner needs to add a notification key.
+        </p>
+      ) : (
+        <button className={`btn ${on ? "secondary" : ""}`} onClick={toggle} disabled={busy}>
+          {busy ? "…" : on ? "Turn off check-ins" : "Turn on evening check-ins 🔔"}
+        </button>
+      )}
+
+      <button
+        className="btn small secondary"
+        onClick={async () => setMsg((await sendTestNotification()) ?? "Sent! Check your notifications.")}
+      >
+        Send a test notification
+      </button>
+      {msg && <p className="hint" style={{ margin: 0 }}>{msg}</p>}
+    </section>
+  );
+}
 
 export default function Settings() {
   const [goalMl, setGoalMl] = useState(2500);
@@ -68,6 +138,8 @@ export default function Settings() {
         {savedMsg && <p className="hint">{savedMsg}</p>}
         <button className="btn" onClick={save} disabled={busy}>{busy ? "Saving…" : "Save"}</button>
       </section>
+
+      <NotificationsCard />
 
       <div className="grow" />
       <button className="btn danger" onClick={() => void supabase.auth.signOut()}>Sign out</button>
