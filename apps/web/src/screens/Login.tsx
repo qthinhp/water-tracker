@@ -15,7 +15,13 @@ export default function Login() {
     setBusy(true);
     setErr(null);
     if (!sent) {
-      const { error } = await supabase.auth.signInWithOtp({ email: email.trim() });
+      // Works with BOTH default Supabase emails: a tapped link comes back to
+      // this origin (supabase-js reads the session out of the URL), or the
+      // user types the 6-digit code if the template includes {{ .Token }}.
+      const { error } = await supabase.auth.signInWithOtp({
+        email: email.trim(),
+        options: { emailRedirectTo: window.location.origin },
+      });
       if (error) setErr(error.message);
       else setSent(true);
     } else {
@@ -54,17 +60,22 @@ export default function Login() {
           />
         </div>
         {sent && (
-          <div className="field">
-            <span className="label">Magic code (check your inbox ✉️)</span>
-            <input
-              inputMode="numeric"
-              placeholder="123456"
-              value={code}
-              onChange={(e) => setCode(e.target.value)}
-              autoComplete="one-time-code"
-              required
-            />
-          </div>
+          <>
+            <p className="hint center" style={{ margin: 0 }}>
+              Check your email ✉️ — <strong>tap the link</strong> and you're in.
+              Got a 6-digit code instead? Type it here:
+            </p>
+            <div className="field">
+              <span className="label">6-digit code</span>
+              <input
+                inputMode="numeric"
+                placeholder="123456"
+                value={code}
+                onChange={(e) => setCode(e.target.value)}
+                autoComplete="one-time-code"
+              />
+            </div>
+          </>
         )}
         {err && <p className="hint" style={{ color: "var(--danger)" }}>{err}</p>}
         <button className="btn" disabled={busy || !email.includes("@") || (sent && code.length < 6)}>
