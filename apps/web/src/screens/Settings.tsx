@@ -35,7 +35,7 @@ function NotificationsCard() {
       if (err) setMsg(err);
       else {
         setOn(true);
-        setMsg("Done! Bubbles will check in each evening. 🐱");
+        setMsg("Done! Your buddy will check in each evening. 🐱");
       }
     }
     setBusy(false);
@@ -45,7 +45,7 @@ function NotificationsCard() {
     <section className="sticker stack">
       <span className="label">Evening check-in</span>
       <p className="hint" style={{ margin: 0 }}>
-        A gentle nudge at your chosen time telling you whether Bubbles made it out today.
+        A gentle nudge at your chosen time telling you whether your buddy made it out today.
       </p>
 
       {iosNeedsInstall ? (

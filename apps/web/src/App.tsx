@@ -9,7 +9,9 @@ import History from "./screens/History";
 import Settings from "./screens/Settings";
 import RegisterBottle from "./screens/RegisterBottle";
 import Bottles from "./screens/Bottles";
-import { KawaiiCat } from "./art/KawaiiCat";
+import PetPicker from "./screens/PetPicker";
+import { DEFAULT_PET, PetFull } from "./art/Pet";
+import { PetProvider } from "./lib/pet";
 
 function Ambient() {
   // a handful of slow pastel bubbles drifting up behind everything
@@ -50,6 +52,7 @@ function Gate({ session }: { session: Session | null }) {
       <Route path="/t/:code" element={<ScanRoute />} />
       <Route path="/history" element={<History />} />
       <Route path="/settings" element={<Settings />} />
+      <Route path="/pet" element={<PetPicker />} />
       <Route path="/bottles" element={<Bottles />} />
       <Route path="/bottles/new" element={<RegisterBottle />} />
       <Route path="*" element={<Today />} />
@@ -83,7 +86,7 @@ export default function App() {
   if (!booted) {
     return (
       <div className="shell" style={{ justifyContent: "center", alignItems: "center" }}>
-        <KawaiiCat mood="content" size={110} />
+        <PetFull pet={DEFAULT_PET} mood="content" size={110} />
       </div>
     );
   }
@@ -91,7 +94,9 @@ export default function App() {
   return (
     <BrowserRouter>
       <Ambient />
-      <Gate session={session} />
+      <PetProvider>
+        <Gate session={session} />
+      </PetProvider>
     </BrowserRouter>
   );
 }

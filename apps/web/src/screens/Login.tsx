@@ -1,5 +1,5 @@
 import { FormEvent, useState } from "react";
-import { KawaiiCat } from "../art/KawaiiCat";
+import { DEFAULT_PET, PetFull } from "../art/Pet";
 import { supabase } from "../lib/supabase";
 
 // Email magic-code sign-in: nothing to remember, easy for everyone.
@@ -38,10 +38,10 @@ export default function Login() {
   return (
     <div className="shell" style={{ justifyContent: "center" }}>
       <div className="center stack" style={{ alignItems: "center" }}>
-        <KawaiiCat mood="happy" size={130} />
+        <PetFull pet={DEFAULT_PET} mood="happy" size={130} />
         <h1>Water Tracker</h1>
         <p className="hint">
-          Tap your bottle. Fill it up. Save Bubbles. <br />
+          Tap your bottle. Fill it up. Save your bottle buddy. <br />
           That's the whole game. 🐱💧
         </p>
       </div>

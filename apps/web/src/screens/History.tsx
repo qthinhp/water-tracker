@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { KawaiiCat } from "../art/KawaiiCat";
+import { PetFull } from "../art/Pet";
+import { usePet } from "../lib/pet";
 import { DayRow, supabase } from "../lib/supabase";
 
 export function computeStreak(rows: DayRow[]): number {
@@ -16,6 +17,7 @@ export function computeStreak(rows: DayRow[]): number {
 }
 
 export default function History() {
+  const { pet } = usePet();
   const [rows, setRows] = useState<DayRow[]>([]);
   const [sel, setSel] = useState(6);
 
@@ -37,7 +39,7 @@ export default function History() {
   if (rows.length === 0) {
     return (
       <div className="shell" style={{ justifyContent: "center", alignItems: "center" }}>
-        <KawaiiCat mood="sleepy" size={100} />
+        <PetFull pet={pet} mood="sleepy" size={100} />
         <p className="hint">Fetching your rescue history…</p>
       </div>
     );
@@ -67,7 +69,7 @@ export default function History() {
       </div>
 
       <section className="sticker stack">
-        <span className="label">Last 7 days · litres · ⭐ = Bubbles saved</span>
+        <span className="label">Last 7 days · litres · ⭐ = {pet.name} saved</span>
         <div className="bars">
           {goal !== null && <div className="goalline" style={{ bottom: `${(goal / max) * 100}%` }} />}
           {week.map((d, i) => {
@@ -104,17 +106,17 @@ export default function History() {
           {": "}
           <strong>{(s.total / 1000).toFixed(2)}L</strong>
           {s.goal ? ` of ${((s.goal as number) / 1000).toFixed(1)}L` : ""}
-          {sMet ? " · Bubbles saved! 🏆" : ""}
+          {sMet ? ` · ${pet.name} saved! 🏆` : ""}
         </p>
       </section>
 
       <div className="sticker row">
-        <KawaiiCat mood={streak >= 3 ? "party" : saved > 0 ? "happy" : "content"} size={56} />
+        <PetFull pet={pet} mood={streak >= 3 ? "party" : saved > 0 ? "happy" : "content"} size={56} />
         <p style={{ margin: 0, flex: 1 }}>
           {streak >= 3
-            ? `${streak} days in a row — Bubbles feels very safe with you! 🎉`
+            ? `${streak} days in a row — ${pet.name} feels very safe with you! 🎉`
             : saved > 0
-              ? `You saved Bubbles ${saved} time${saved > 1 ? "s" : ""} this week. Keep it up!`
+              ? `You saved ${pet.name} ${saved} time${saved > 1 ? "s" : ""} this week. Keep it up!`
               : "No rescues yet this week — today's a great day to start."}
         </p>
       </div>

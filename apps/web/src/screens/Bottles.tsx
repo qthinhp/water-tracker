@@ -4,7 +4,8 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { KawaiiCat } from "../art/KawaiiCat";
+import { PetFull } from "../art/Pet";
+import { usePet } from "../lib/pet";
 import { supabase } from "../lib/supabase";
 
 type Row = {
@@ -17,6 +18,7 @@ type Row = {
 const SIZES = [350, 500, 750, 1000];
 
 export default function Bottles() {
+  const { pet } = usePet();
   const [rows, setRows] = useState<Row[] | null>(null);
   const [editing, setEditing] = useState<string | null>(null);
   const [draftName, setDraftName] = useState("");
@@ -81,7 +83,7 @@ export default function Bottles() {
         <p className="hint center">Loading…</p>
       ) : rows.length === 0 ? (
         <div className="sticker stack center" style={{ alignItems: "center" }}>
-          <KawaiiCat mood="content" size={90} />
+          <PetFull pet={pet} mood="content" size={90} />
           <p className="hint" style={{ margin: 0 }}>No bottles yet. Set up your first sticker!</p>
           <Link className="btn" to="/bottles/new">✨ New sticker</Link>
         </div>
@@ -102,9 +104,21 @@ export default function Bottles() {
                         {ml}ml
                       </button>
                     ))}
+                    <button type="button" className={`chip ${!SIZES.includes(draftCap) ? "on" : ""}`}
+                      onClick={() => setDraftCap(draftCap === 600 ? 620 : 600)}>
+                      Custom…
+                    </button>
                   </div>
+                  {!SIZES.includes(draftCap) && (
+                    <div className="field">
+                      <span className="label">Custom size (ml)</span>
+                      <input type="number" min={50} max={5000} inputMode="numeric" value={draftCap}
+                        onChange={(e) => setDraftCap(Math.max(0, Math.min(5000, Number(e.target.value))))} />
+                    </div>
+                  )}
                   <div className="row">
-                    <button className="btn small" onClick={() => saveEdit(r.bottle_id)} disabled={!draftName.trim()}>
+                    <button className="btn small" onClick={() => saveEdit(r.bottle_id)}
+                      disabled={!draftName.trim() || draftCap < 50 || draftCap > 5000}>
                       Save
                     </button>
                     <button className="linkish" onClick={() => setEditing(null)}>Cancel</button>

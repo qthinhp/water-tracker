@@ -1,6 +1,7 @@
 import { FormEvent, useState } from "react";
 import { Link } from "react-router-dom";
 import { supabase } from "../lib/supabase";
+import { usePet } from "../lib/pet";
 
 const SIZES = [350, 500, 750, 1000];
 
@@ -9,6 +10,7 @@ const SIZES = [350, 500, 750, 1000];
 const canWebNfc = "NDEFReader" in window;
 
 export default function RegisterBottle() {
+  const { pet } = usePet();
   const [nickname, setNickname] = useState("My bottle");
   const [capacity, setCapacity] = useState(500);
   const [busy, setBusy] = useState(false);
@@ -53,7 +55,7 @@ export default function RegisterBottle() {
       {!created ? (
         <form className="sticker stack" onSubmit={register}>
           <p className="hint" style={{ marginTop: 0 }}>
-            One sticker per bottle. Tap it after every refill and Bubbles does the rest.
+            One sticker per bottle. Tap it after every refill and {pet.name} does the rest.
           </p>
           <div className="field">
             <span className="label">Bottle name</span>
@@ -66,9 +68,23 @@ export default function RegisterBottle() {
                 {ml}ml
               </button>
             ))}
+          <button type="button" className={`chip ${!SIZES.includes(capacity) ? "on" : ""}`}
+            onClick={() => setCapacity(capacity === 600 ? 620 : 600)}>
+            Custom…
+          </button>
+        </div>
+        {!SIZES.includes(capacity) && (
+          <div className="field">
+            <span className="label">Custom size (ml)</span>
+            <input
+              type="number" min={50} max={5000} inputMode="numeric"
+              value={capacity}
+              onChange={(e) => setCapacity(Math.max(0, Math.min(5000, Number(e.target.value))))}
+            />
           </div>
+        )}
           {err && <p className="hint" style={{ color: "var(--danger)" }}>{err}</p>}
-          <button className="btn" disabled={busy || !nickname.trim()}>
+          <button className="btn" disabled={busy || !nickname.trim() || capacity < 50 || capacity > 5000}>
             {busy ? "Creating…" : "Create my bottle"}
           </button>
         </form>

@@ -4,7 +4,8 @@
 
 import { FormEvent, useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
-import { DrinkingCat, KawaiiCat } from "../art/KawaiiCat";
+import { PetDrinking, PetFull } from "../art/Pet";
+import { usePet } from "../lib/pet";
 import { adjustScan, enqueueScan, removeScan } from "../lib/queue";
 import { DOUBLE_SCAN_SECONDS, forgetLastScan, secondsSinceLastScan } from "../lib/scanGuard";
 import { supabase } from "../lib/supabase";
@@ -27,6 +28,7 @@ type Phase =
   | { kind: "link" };
 
 export default function ScanRoute() {
+  const { pet } = usePet();
   const { code = "" } = useParams();
   const navigate = useNavigate();
   const [phase, setPhase] = useState<Phase>({ kind: "loading" });
@@ -78,7 +80,7 @@ export default function ScanRoute() {
   if (phase.kind === "loading") {
     return (
       <div className="shell" style={{ justifyContent: "center", alignItems: "center" }}>
-        <KawaiiCat mood="content" size={110} />
+        <PetFull pet={pet} mood="content" size={110} />
         <p className="hint">Reading your bottle…</p>
       </div>
     );
@@ -92,10 +94,10 @@ export default function ScanRoute() {
       : "a minute ago";
     return (
       <div className="moment">
-        <KawaiiCat mood="content" size={120} />
+        <PetFull pet={pet} mood="content" size={120} />
         <h1>Already counted!</h1>
         <p className="hint">
-          You logged {phase.bottle.nickname} {ago}. Bubbles is still floating —
+          You logged {phase.bottle.nickname} {ago}. {pet.name} is still floating —
           no need to tap twice. 🐱
         </p>
         <button className="btn" style={{ maxWidth: 260 }} onClick={() => navigate("/")}>
@@ -125,10 +127,10 @@ export default function ScanRoute() {
 
   return (
     <div className="moment">
-      <div className="bounce-in"><DrinkingCat size={150} /></div>
+      <div className="bounce-in"><PetDrinking pet={pet} size={150} /></div>
       <div className="glug">glug glug glug…</div>
       <div className="bignum nums">+{Math.round(capacityMl * frac)}ml</div>
-      <p className="hint">from {nickname} — Bubbles floats a little higher! 🎉</p>
+      <p className="hint">from {nickname} — {pet.name} floats a little higher! 🎉</p>
 
       <span className="label" style={{ marginTop: 8 }}>Drank less than a full bottle?</span>
       <div className="chips">
@@ -192,9 +194,23 @@ function LinkBottle({ code, onLinked }: { code: string; onLinked: () => void }) 
               {ml}ml
             </button>
           ))}
+          <button type="button" className={`chip ${!SIZES.includes(capacity) ? "on" : ""}`}
+            onClick={() => setCapacity(capacity === 600 ? 620 : 600)}>
+            Custom…
+          </button>
         </div>
+        {!SIZES.includes(capacity) && (
+          <div className="field">
+            <span className="label">Custom size (ml)</span>
+            <input
+              type="number" min={50} max={5000} inputMode="numeric"
+              value={capacity}
+              onChange={(e) => setCapacity(Math.max(0, Math.min(5000, Number(e.target.value))))}
+            />
+          </div>
+        )}
         {err && <p className="hint" style={{ color: "var(--danger)" }}>{err}</p>}
-        <button className="btn" disabled={busy || !nickname.trim()}>
+        <button className="btn" disabled={busy || !nickname.trim() || capacity < 50 || capacity > 5000}>
           {busy ? "Linking…" : "Link it & log my first sip 💧"}
         </button>
       </form>

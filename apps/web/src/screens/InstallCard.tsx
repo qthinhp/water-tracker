@@ -2,7 +2,8 @@
 // turns the site into a one-tap app for non-technical friends.
 
 import { useEffect, useState } from "react";
-import { KawaiiCat } from "../art/KawaiiCat";
+import { PetFull } from "../art/Pet";
+import { usePet } from "../lib/pet";
 import {
   canPromptInstall, isIos, isStandalone, onInstallAvailabilityChange, promptInstall,
 } from "../lib/install";
@@ -10,6 +11,7 @@ import {
 const DISMISS_KEY = "install-card-dismissed";
 
 export default function InstallCard() {
+  const { pet } = usePet();
   const [, force] = useState(0);
   const [dismissed, setDismissed] = useState(() => localStorage.getItem(DISMISS_KEY) === "1");
 
@@ -29,10 +31,10 @@ export default function InstallCard() {
   return (
     <div className="sticker stack" style={{ gap: 10 }}>
       <div className="row">
-        <KawaiiCat mood="happy" size={48} />
+        <PetFull pet={pet} mood="happy" size={48} />
         <p style={{ margin: 0, flex: 1 }}>
           {androidReady
-            ? "Put Bubbles on your home screen — opens instantly, works offline."
+            ? `Put ${pet.name} on your home screen — opens instantly, works offline.`
             : "Add to your home screen: tap Share ⬆️ then “Add to Home Screen”."}
         </p>
       </div>

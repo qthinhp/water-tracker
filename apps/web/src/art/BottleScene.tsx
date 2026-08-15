@@ -1,7 +1,7 @@
 // The hero bottle: Bubbles floats on the water line inside; the level (and
 // the cat) springs up with every sip. Same geometry as the app icon.
 
-import { CatMood, INK, PeekingCat } from "./KawaiiCat";
+import { INK, Mood, Pet, PetPeeking } from "./Pet";
 
 const BOTTLE = `M82 48 L82 62 C82 74 74 80 63 88 C40 104 34 120 34 142
   L34 200 C34 210 39 214 39 222 C39 230 34 234 34 244
@@ -12,10 +12,11 @@ const BOTTLE = `M82 48 L82 62 C82 74 74 80 63 88 C40 104 34 120 34 142
 const SURFACE_EMPTY = 282;
 const SURFACE_FULL = 122;
 
-export function BottleScene({ totalMl, goalMl, mood }: {
+export function BottleScene({ totalMl, goalMl, mood, pet }: {
   totalMl: number;
   goalMl: number | null;
-  mood: CatMood;
+  mood: Mood;
+  pet: Pet;
 }) {
   const goal = goalMl ?? 2500;
   const level = Math.min(1, totalMl / goal);
@@ -43,7 +44,7 @@ export function BottleScene({ totalMl, goalMl, mood }: {
           <g id="catG" style={{ transform: `translateY(${shift}px)` }}>
             <g className="cat-bob">
               <g transform={`translate(0, ${SURFACE_FULL})`}>
-                <PeekingCat mood={mood} />
+                <PetPeeking pet={pet} mood={mood} />
               </g>
             </g>
           </g>

@@ -1,13 +1,15 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { BottleScene } from "../art/BottleScene";
-import { KawaiiCat } from "../art/KawaiiCat";
+import { PetFull } from "../art/Pet";
+import { usePet } from "../lib/pet";
 import { confetti } from "../lib/confetti";
 import { flushQueue, pendingCount } from "../lib/queue";
 import { EventRow, mood, supabase } from "../lib/supabase";
 import InstallCard from "./InstallCard";
 
 export default function Today() {
+  const { pet } = usePet();
   const [total, setTotal] = useState(0);
   const [goal, setGoal] = useState<number | null>(null);
   const [events, setEvents] = useState<EventRow[]>([]);
@@ -69,7 +71,7 @@ export default function Today() {
   };
 
   const pct = goal ? Math.round((total / goal) * 100) : 0;
-  const m = mood(goal ? pct : total > 0 ? 30 : 0);
+  const m = mood(goal ? pct : total > 0 ? 30 : 0, pet.name);
 
   return (
     <div className="shell">
@@ -78,25 +80,26 @@ export default function Today() {
         <nav>
           <Link className="iconbtn" to="/history" aria-label="History">📊</Link>
           <Link className="iconbtn" to="/bottles" aria-label="My bottles">🍶</Link>
+          <Link className="iconbtn" to="/pet" aria-label="My buddy">🎨</Link>
           <Link className="iconbtn" to="/settings" aria-label="Settings">⚙️</Link>
         </nav>
       </header>
 
-      <BottleScene totalMl={total} goalMl={goal} mood={m.cat} />
+      <BottleScene totalMl={total} goalMl={goal} mood={m.cat} pet={pet} />
 
       <div className="center">
         <div className="bignum nums">{(total / 1000).toFixed(2)}L</div>
         <p className="hint">
           {goal
             ? pct >= 100
-              ? "goal reached — Bubbles is saved! 🎉"
-              : `${pct}% of the way to saving Bubbles`
+              ? `goal reached — ${pet.name} is saved! 🎉`
+              : `${pct}% of the way to saving ${pet.name}`
             : <>no goal yet — <Link to="/settings">set one</Link> to start the rescue</>}
         </p>
       </div>
 
       <div className="sticker row">
-        <KawaiiCat mood={m.cat} size={56} />
+        <PetFull pet={pet} mood={m.cat} size={56} />
         <p style={{ margin: 0, flex: 1 }}>{m.line}</p>
       </div>
 
@@ -140,7 +143,7 @@ export default function Today() {
         <span className="label">Today's sips</span>
         {events.length === 0 ? (
           <p className="hint center" style={{ padding: "10px 0" }}>
-            No sips yet — Bubbles is counting on you 🥺
+            No sips yet — {pet.name} is counting on you 🥺
           </p>
         ) : (
           events.map((e) => (

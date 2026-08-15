@@ -31,17 +31,17 @@ export async function syncTimezone(): Promise<void> {
   }
 }
 
-/** The rescue story, keyed to progress percent. */
-export function mood(pct: number): {
-  cat: import("../art/KawaiiCat").CatMood;
+/** The rescue story, keyed to progress percent and your pet's name. */
+export function mood(pct: number, name = "Bubbles"): {
+  cat: import("../art/Pet").Mood;
   face: string;
   line: string;
 } {
-  if (pct <= 0)  return { cat: "worried", face: "🆘", line: "Bubbles is stuck at the bottom! Drink up to float her out 🥺" };
-  if (pct < 25)  return { cat: "worried", face: "😟", line: "The water's rising… keep sipping, she believes in you!" };
-  if (pct < 50)  return { cat: "content", face: "🙂", line: "She's floating! Every sip lifts her higher." };
-  if (pct < 75)  return { cat: "happy",   face: "😄", line: "Past halfway — Bubbles can see the bottle cap from here!" };
-  if (pct < 100) return { cat: "excited", face: "🤩", line: "SO close! One more bottle and she's free!" };
-  if (pct < 130) return { cat: "party",   face: "🏆", line: "YOU SAVED BUBBLES! 🎉 Hydration hero of the day." };
+  if (pct <= 0)  return { cat: "worried", face: "🆘", line: `${name} is stuck at the bottom! Drink up to float them out 🥺` };
+  if (pct < 25)  return { cat: "worried", face: "😟", line: `The water's rising… keep sipping, ${name} believes in you!` };
+  if (pct < 50)  return { cat: "content", face: "🙂", line: `${name} is floating! Every sip lifts them higher.` };
+  if (pct < 75)  return { cat: "happy",   face: "😄", line: `Past halfway — ${name} can see the bottle cap from here!` };
+  if (pct < 100) return { cat: "excited", face: "🤩", line: `SO close! One more bottle and ${name} is free!` };
+  if (pct < 130) return { cat: "party",   face: "🏆", line: `YOU SAVED ${name.toUpperCase()}! 🎉 Hydration hero of the day.` };
   return         { cat: "party",   face: "🐳", line: "Saved AND then some. Legendary hydration." };
 }
