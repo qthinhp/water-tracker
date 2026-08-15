@@ -1,0 +1,12 @@
+// Cloudflare Workers config: static-assets-only deploy of the built site.
+// `npx wrangler deploy` uploads dist/ — no worker script needed (yet; the
+// daily-notification cron can live here later).
+{
+  "name": "water-tracker",
+  "compatibility_date": "2026-01-01",
+  "assets": {
+    "directory": "./dist",
+    // Unknown paths (e.g. /t/abc123 sticker links) serve the app shell.
+    "not_found_handling": "single-page-application"
+  }
+}
