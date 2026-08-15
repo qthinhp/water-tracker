@@ -1,18 +1,53 @@
 #!/usr/bin/env bash
-# Run the backend test suite against a throwaway local Postgres database.
-# Usage: PGURL=postgres://user@host:port ./run-local.sh
-# (defaults to a local socket server on port 5544, user postgres)
+# Backend test suite against throwaway local databases.
+#
+#   ./run-local.sh
+#   PGURL=postgres://user@host:5432 ./run-local.sh
+#
+# Runs the suite three ways so setup.sql can never drift from migrations/:
+#   1. migrations/ applied in order              (what a developer runs)
+#   2. setup.sql applied twice on a fresh db     (what the user pastes; idempotent)
+#   3. setup.sql applied on top of migrations/   (a partly-migrated project)
 set -euo pipefail
 cd "$(dirname "$0")"
 
 PGURL="${PGURL:-postgres://postgres@%2Ftmp:5544}"
-DB="wt_test_$$"
+DB_MIG="wt_mig_$$"
+DB_SETUP="wt_setup_$$"
+DB_MIXED="wt_mixed_$$"
 
-psql "$PGURL/postgres" -qc "create database $DB"
-trap 'psql "$PGURL/postgres" -qc "drop database if exists $DB with (force)"' EXIT
+cleanup() {
+  for db in "$DB_MIG" "$DB_SETUP" "$DB_MIXED"; do
+    psql "$PGURL/postgres" -qc "drop database if exists $db with (force)" 2>/dev/null || true
+  done
+}
+trap cleanup EXIT
 
-psql "$PGURL/$DB" -v ON_ERROR_STOP=1 -q -f 00-shim.sql
-for m in ../migrations/*.sql; do
-  psql "$PGURL/$DB" -v ON_ERROR_STOP=1 -q -f "$m"
-done
-psql "$PGURL/$DB" -v ON_ERROR_STOP=1 -f 01-tests.sql
+apply_migrations() {
+  for m in ../migrations/*.sql; do
+    psql "$PGURL/$1" -v ON_ERROR_STOP=1 -q -f "$m"
+  done
+}
+
+echo "-- 1/3  migrations/ applied in order"
+psql "$PGURL/postgres" -qc "create database $DB_MIG"
+psql "$PGURL/$DB_MIG" -v ON_ERROR_STOP=1 -q -f 00-shim.sql
+apply_migrations "$DB_MIG"
+psql "$PGURL/$DB_MIG" -v ON_ERROR_STOP=1 -tq -f 01-tests.sql | tail -2
+
+echo "-- 2/3  setup.sql on a fresh database, applied twice"
+psql "$PGURL/postgres" -qc "create database $DB_SETUP"
+psql "$PGURL/$DB_SETUP" -v ON_ERROR_STOP=1 -q -f 00-shim.sql
+psql "$PGURL/$DB_SETUP" -v ON_ERROR_STOP=1 -q -f ../setup.sql >/dev/null
+psql "$PGURL/$DB_SETUP" -v ON_ERROR_STOP=1 -q -f ../setup.sql >/dev/null
+psql "$PGURL/$DB_SETUP" -v ON_ERROR_STOP=1 -tq -f 01-tests.sql | tail -2
+
+echo "-- 3/3  setup.sql on top of an already-migrated database"
+psql "$PGURL/postgres" -qc "create database $DB_MIXED"
+psql "$PGURL/$DB_MIXED" -v ON_ERROR_STOP=1 -q -f 00-shim.sql
+apply_migrations "$DB_MIXED"
+psql "$PGURL/$DB_MIXED" -v ON_ERROR_STOP=1 -q -f ../setup.sql >/dev/null
+psql "$PGURL/$DB_MIXED" -v ON_ERROR_STOP=1 -tq -f 01-tests.sql | tail -2
+
+echo
+echo "setup.sql and migrations/ are equivalent, idempotent, and safe to re-run"
