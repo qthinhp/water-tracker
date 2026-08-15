@@ -4,6 +4,8 @@
 
 import { supabase } from "./supabase";
 
+import { rememberScan } from "./scanGuard";
+
 const KEY = "scan-queue-v1";
 
 export type QueuedScan = {
@@ -35,6 +37,7 @@ export function enqueueScan(shortCode: string, source: QueuedScan["source"] = "n
     source,
   };
   save([...load(), item]);
+  rememberScan(shortCode);
   void flushQueue();
   return item.clientEventId;
 }

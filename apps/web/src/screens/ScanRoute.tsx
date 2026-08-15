@@ -6,6 +6,7 @@ import { FormEvent, useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { DrinkingCat, KawaiiCat } from "../art/KawaiiCat";
 import { adjustScan, enqueueScan, removeScan } from "../lib/queue";
+import { DOUBLE_SCAN_SECONDS, forgetLastScan, secondsSinceLastScan } from "../lib/scanGuard";
 import { supabase } from "../lib/supabase";
 
 const FRACTIONS = [
@@ -17,9 +18,12 @@ const FRACTIONS = [
 
 const SIZES = [350, 500, 750, 1000];
 
+type Bottle = { nickname: string; capacityMl: number };
+
 type Phase =
   | { kind: "loading" }
   | { kind: "confirm"; clientEventId: string; nickname: string; capacityMl: number }
+  | { kind: "duplicate"; secondsAgo: number; bottle: Bottle }
   | { kind: "link" };
 
 export default function ScanRoute() {
@@ -42,18 +46,34 @@ export default function ScanRoute() {
         setPhase({ kind: "link" });
         return;
       }
-      if (navigator.vibrate) navigator.vibrate(30);
-      const clientEventId = enqueueScan(shortCode, "nfc");
-      setFrac(1);
-      setPhase({
-        kind: "confirm",
-        clientEventId,
+      const bottle: Bottle = {
         nickname: link.nickname as string,
         capacityMl: link.capacity_ml as number,
-      });
+      };
+
+      // One physical tap can produce two reads, and people re-tap "to be
+      // sure" — ask instead of silently logging a second bottle.
+      const since = secondsSinceLastScan(shortCode);
+      if (since !== null && since < DOUBLE_SCAN_SECONDS) {
+        setPhase({ kind: "duplicate", secondsAgo: since, bottle });
+        return;
+      }
+      logScan(shortCode, bottle);
     })();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [code]);
+
+  const logScan = (shortCode: string, bottle: Bottle) => {
+    if (navigator.vibrate) navigator.vibrate(30);
+    const clientEventId = enqueueScan(shortCode, "nfc");
+    setFrac(1);
+    setPhase({
+      kind: "confirm",
+      clientEventId,
+      nickname: bottle.nickname,
+      capacityMl: bottle.capacityMl,
+    });
+  };
 
   if (phase.kind === "loading") {
     return (
@@ -66,6 +86,31 @@ export default function ScanRoute() {
 
   if (phase.kind === "link") return <LinkBottle code={code.toLowerCase()} onLinked={() => navigate(0)} />;
 
+  if (phase.kind === "duplicate") {
+    const ago = phase.secondsAgo < 60
+      ? `${phase.secondsAgo} second${phase.secondsAgo === 1 ? "" : "s"} ago`
+      : "a minute ago";
+    return (
+      <div className="moment">
+        <KawaiiCat mood="content" size={120} />
+        <h1>Already counted!</h1>
+        <p className="hint">
+          You logged {phase.bottle.nickname} {ago}. Bubbles is still floating —
+          no need to tap twice. 🐱
+        </p>
+        <button className="btn" style={{ maxWidth: 260 }} onClick={() => navigate("/")}>
+          Got it
+        </button>
+        <button
+          className="linkish"
+          onClick={() => logScan(code.toLowerCase(), phase.bottle)}
+        >
+          I really did drink another one — log it
+        </button>
+      </div>
+    );
+  }
+
   const { clientEventId, nickname, capacityMl } = phase;
   const pick = async (f: number) => {
     setFrac(f);
@@ -73,6 +118,8 @@ export default function ScanRoute() {
   };
   const undo = async () => {
     await removeScan(clientEventId);
+    // Undone means it never happened — don't let the guard block a real re-tap.
+    forgetLastScan(code.toLowerCase());
     navigate("/");
   };
 
