@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { PetFull } from "../art/Pet";
 import { usePet } from "../lib/pet";
 import { DayRow, supabase } from "../lib/supabase";
+import { friendlyError } from "../lib/errors";
 
 export function computeStreak(rows: DayRow[]): number {
   const desc = [...rows].sort((a, b) => (a.day < b.day ? 1 : -1));
@@ -20,10 +21,13 @@ export default function History() {
   const { pet } = usePet();
   const [rows, setRows] = useState<DayRow[]>([]);
   const [sel, setSel] = useState(6);
+  const [problem, setProblem] = useState<string | null>(null);
 
   useEffect(() => {
     (async () => {
-      const { data } = await supabase.rpc("daily_history", { p_days: 30 });
+      try {
+      const { data, error } = await supabase.rpc("daily_history", { p_days: 30 });
+      if (error) setProblem(friendlyError(error));
       if (data) {
         setRows(
           (data as { day: string; total: string; goal: string | null }[]).map((r) => ({
@@ -33,6 +37,9 @@ export default function History() {
           })),
         );
       }
+      } catch (e) {
+        setProblem(friendlyError(e as { message?: string }));
+      }
     })();
   }, []);
 
@@ -40,7 +47,10 @@ export default function History() {
     return (
       <div className="shell" style={{ justifyContent: "center", alignItems: "center" }}>
         <PetFull pet={pet} mood="sleepy" size={100} />
-        <p className="hint">Fetching your rescue history…</p>
+        {problem
+          ? <div className="note-error">{problem}</div>
+          : <p className="hint">Fetching your rescue history…</p>}
+        <Link className="btn secondary" to="/">Back to Today</Link>
       </div>
     );
   }

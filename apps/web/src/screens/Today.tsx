@@ -6,6 +6,7 @@ import { usePet } from "../lib/pet";
 import { confetti } from "../lib/confetti";
 import { flushQueue, pendingCount } from "../lib/queue";
 import { EventRow, mood, supabase } from "../lib/supabase";
+import { friendlyError } from "../lib/errors";
 import InstallCard from "./InstallCard";
 
 export default function Today() {
@@ -15,12 +16,23 @@ export default function Today() {
   const [events, setEvents] = useState<EventRow[]>([]);
   const [pending, setPending] = useState(0);
   const [bottleCount, setBottleCount] = useState<number | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
   const prevTotal = useRef<number | null>(null);
   const navigate = useNavigate();
 
   const refresh = useCallback(async () => {
+    try {
+      await refreshInner();
+    } catch (e) {
+      // Network failures reject rather than returning an error object; without
+      // this the screen just sits at 0.00L with no explanation.
+      setProblem(friendlyError(e as { message?: string }));
+    }
+  }, []);
+
+  const refreshInner = useCallback(async () => {
     await flushQueue();
-    const [{ data: summary }, { data: rows }, { count }] = await Promise.all([
+    const [{ data: summary, error: sumErr }, { data: rows, error: rowErr }, { count }] = await Promise.all([
       supabase.rpc("today_summary"),
       supabase
         .from("events")
@@ -31,6 +43,7 @@ export default function Today() {
       supabase.from("user_bottles").select("*", { count: "exact", head: true }).eq("is_active", true),
     ]);
     setBottleCount(count ?? 0);
+    setProblem(friendlyError(sumErr ?? rowErr));
     if (summary?.[0]) {
       const newTotal = Number(summary[0].total);
       const newGoal = summary[0].goal !== null ? Number(summary[0].goal) : null;
@@ -45,6 +58,7 @@ export default function Today() {
     setPending(pendingCount());
   }, []);
 
+
   useEffect(() => {
     void refresh();
     const onVisible = () => document.visibilityState === "visible" && void refresh();
@@ -55,18 +69,20 @@ export default function Today() {
   const manualAdd = async (ml: number) => {
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) return;
-    await supabase.from("events").insert({
+    const { error } = await supabase.from("events").insert({
       user_id: user.id,
       metric_type_id: 1, // water (seeded first)
       value: ml,
       source: "manual",
       client_event_id: crypto.randomUUID(),
     });
+    if (error) setProblem(friendlyError(error));
     void refresh();
   };
 
   const deleteSip = async (id: string) => {
-    await supabase.from("events").delete().eq("id", id);
+    const { error } = await supabase.from("events").delete().eq("id", id);
+    if (error) setProblem(friendlyError(error));
     void refresh();
   };
 
@@ -80,10 +96,18 @@ export default function Today() {
         <nav>
           <Link className="iconbtn" to="/history" aria-label="History">📊</Link>
           <Link className="iconbtn" to="/bottles" aria-label="My bottles">🍶</Link>
+          <Link className="iconbtn" to="/buddies" aria-label="Buddies">🤝</Link>
           <Link className="iconbtn" to="/pet" aria-label="My buddy">🎨</Link>
           <Link className="iconbtn" to="/settings" aria-label="Settings">⚙️</Link>
         </nav>
       </header>
+
+      {problem && (
+        <div className="note-error">
+          {problem}
+          <button onClick={() => { setProblem(null); void refresh(); }}>Try again</button>
+        </div>
+      )}
 
       <BottleScene totalMl={total} goalMl={goal} mood={m.cat} pet={pet} />
 

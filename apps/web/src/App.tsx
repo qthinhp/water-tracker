@@ -9,6 +9,7 @@ import History from "./screens/History";
 import Settings from "./screens/Settings";
 import RegisterBottle from "./screens/RegisterBottle";
 import Bottles from "./screens/Bottles";
+import Buddies from "./screens/Buddies";
 import PetPicker from "./screens/PetPicker";
 import { DEFAULT_PET, PetFull } from "./art/Pet";
 import { PetProvider } from "./lib/pet";
@@ -52,6 +53,7 @@ function Gate({ session }: { session: Session | null }) {
       <Route path="/t/:code" element={<ScanRoute />} />
       <Route path="/history" element={<History />} />
       <Route path="/settings" element={<Settings />} />
+      <Route path="/buddies" element={<Buddies />} />
       <Route path="/pet" element={<PetPicker />} />
       <Route path="/bottles" element={<Bottles />} />
       <Route path="/bottles/new" element={<RegisterBottle />} />

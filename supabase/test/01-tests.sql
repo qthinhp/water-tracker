@@ -281,5 +281,96 @@ do $$ begin
   assert (select count(*) from public.push_subscriptions) = 0, 'bob must not see alice''s subscription';
 end $$;
 
+-- ---------------------------------------------------------------------------
+-- 11. Buddies: opt-in, reciprocal, scoped to shared bottles, never leaky.
+--     Alice and Bob already share one bottle from section 4. One row is
+--     returned per person PER BOTTLE, so assertions scope to 'Big Blue'.
+-- ---------------------------------------------------------------------------
+reset role;
+select set_config('request.jwt.claim.sub', '', false);
+
+-- Carol is a stranger with her own bottle and sharing ON: never visible.
+insert into public.user_bottles (user_id, bottle_id, nickname, capacity_ml)
+select '33333333-3333-3333-3333-333333333333', b.id, 'Carol only', 500
+from public.bottles b where b.short_code <> (select code from t) limit 1;
+update public.profiles set share_progress = true
+ where id = '33333333-3333-3333-3333-333333333333';
+
+set role authenticated;
+select set_config('request.jwt.claim.sub', '11111111-1111-1111-1111-111111111111', false);
+
+-- (a) nobody sharing -> I still see myself, and only myself
+do $$
+declare n int; mine int;
+begin
+  select count(*) into n from public.my_buddies() where bottle_nickname = 'Big Blue';
+  select count(*) into mine from public.my_buddies()
+   where bottle_nickname = 'Big Blue' and is_me;
+  assert mine = 1, format('should always see myself, got %s', mine);
+  assert n = 1, format('nobody sharing yet, expected 1 row, got %s', n);
+end $$;
+
+-- (b) Bob shares but I do not -> reciprocity means I still cannot see him
+reset role;
+update public.profiles set share_progress = true
+ where id = '22222222-2222-2222-2222-222222222222';
+set role authenticated;
+select set_config('request.jwt.claim.sub', '11111111-1111-1111-1111-111111111111', false);
+do $$
+declare n int;
+begin
+  select count(*) into n from public.my_buddies() where bottle_nickname = 'Big Blue';
+  assert n = 1, format('no lurking: not sharing means not seeing, got %s rows', n);
+end $$;
+
+-- (c) I share too -> we can both see each other
+reset role;
+update public.profiles set share_progress = true
+ where id = '11111111-1111-1111-1111-111111111111';
+set role authenticated;
+select set_config('request.jwt.claim.sub', '11111111-1111-1111-1111-111111111111', false);
+do $$
+declare r record; n int;
+begin
+  select count(*) into n from public.my_buddies() where bottle_nickname = 'Big Blue';
+  assert n = 2, format('expected me + bob, got %s', n);
+
+  select * into r from public.my_buddies()
+   where bottle_nickname = 'Big Blue' and is_me;
+  assert r.percent = 35, format('875 of 2500 should read 35%%, got %s', r.percent);
+  assert r.goal_met = false, 'goal is not met at 35%%';
+  assert r.pet_name is not null, 'buddy rows carry a pet name';
+
+  select * into r from public.my_buddies()
+   where bottle_nickname = 'Big Blue' and not is_me;
+  assert r.percent = 0, format('bob has no goal, so percent 0, got %s', r.percent);
+
+  assert not exists (
+    select 1 from public.my_buddies() where bottle_nickname = 'Carol only'
+  ), 'a bottle I do not share must never appear';
+end $$;
+
+-- (d) Bob sees the same pairing from his side
+select set_config('request.jwt.claim.sub', '22222222-2222-2222-2222-222222222222', false);
+do $$
+declare n int;
+begin
+  select count(*) into n from public.my_buddies() where bottle_nickname = 'Blue (Bob)';
+  assert n = 2, format('bob should see himself + alice, got %s', n);
+end $$;
+
+-- (e) opting out removes you from other people's lists immediately
+reset role;
+update public.profiles set share_progress = false
+ where id = '22222222-2222-2222-2222-222222222222';
+set role authenticated;
+select set_config('request.jwt.claim.sub', '11111111-1111-1111-1111-111111111111', false);
+do $$
+declare n int;
+begin
+  select count(*) into n from public.my_buddies() where bottle_nickname = 'Big Blue';
+  assert n = 1, format('after opting out bob must vanish, got %s rows', n);
+end $$;
+
 reset role;
 select 'ALL BACKEND TESTS PASSED ✅' as result;

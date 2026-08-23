@@ -96,7 +96,7 @@ export default function Settings() {
 
   const save = async () => {
     const { data: { user } } = await supabase.auth.getUser();
-    if (!user) return;
+    if (!user) { setSavedMsg("Couldn't read your sign-in — please sign in again."); return; }
     setBusy(true);
     setSavedMsg(null);
     const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone ?? "UTC";

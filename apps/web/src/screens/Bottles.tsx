@@ -7,6 +7,7 @@ import { Link } from "react-router-dom";
 import { PetFull } from "../art/Pet";
 import { usePet } from "../lib/pet";
 import { supabase } from "../lib/supabase";
+import { friendlyError } from "../lib/errors";
 
 type Row = {
   bottle_id: string;
@@ -24,13 +25,24 @@ export default function Bottles() {
   const [draftName, setDraftName] = useState("");
   const [draftCap, setDraftCap] = useState(500);
   const [copied, setCopied] = useState<string | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
 
   const load = useCallback(async () => {
-    const { data } = await supabase
+    try {
+      await loadInner();
+    } catch (e) {
+      setRows([]);
+      setProblem(friendlyError(e as { message?: string }));
+    }
+  }, []);
+
+  const loadInner = useCallback(async () => {
+    const { data, error } = await supabase
       .from("user_bottles")
       .select("bottle_id, nickname, capacity_ml, bottles!inner(short_code)")
       .eq("is_active", true)
       .order("created_at", { ascending: true });
+    setProblem(friendlyError(error));
     setRows(
       ((data ?? []) as unknown as {
         bottle_id: string; nickname: string; capacity_ml: number; bottles: { short_code: string };
@@ -52,10 +64,11 @@ export default function Bottles() {
   };
 
   const saveEdit = async (bottleId: string) => {
-    await supabase
+    const { error } = await supabase
       .from("user_bottles")
       .update({ nickname: draftName.trim(), capacity_ml: draftCap })
       .eq("bottle_id", bottleId);
+    if (error) { setProblem(friendlyError(error)); return; }
     setEditing(null);
     void load();
   };
@@ -78,6 +91,8 @@ export default function Bottles() {
         <span className="brand">🍶 My bottles</span>
         <nav><Link className="iconbtn" to="/" aria-label="Back to today">💧</Link></nav>
       </header>
+
+      {problem && <div className="note-error">{problem}</div>}
 
       {rows === null ? (
         <p className="hint center">Loading…</p>

@@ -1,0 +1,54 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  database:
+    name: database (schema, RLS, stress)
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Suite — migrations, setup.sql (x2), setup-over-migrations, stress
+        run: PGURL=postgres://postgres@localhost:5432 ./supabase/test/run-local.sh
+
+  web:
+    name: web (typecheck, build, unit tests)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: apps/web/package-lock.json
+      - run: npm ci
+      # Placeholders: the real values are Cloudflare build variables. The build
+      # only inlines them, so any non-empty string compiles the same code.
+      - name: Build (typecheck + bundle + service worker)
+        run: npm run build
+        env:
+          VITE_SUPABASE_URL: https://example.supabase.co
+          VITE_SUPABASE_ANON_KEY: ci-placeholder
+      - name: Web Push crypto vs. an independent implementation
+        run: npm run test:push
+      - name: Double-scan guard
+        run: npm run test:scan
