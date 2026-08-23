@@ -76,11 +76,18 @@ export async function flushQueue(): Promise<void> {
         p_source: item.source,
       });
       if (error) {
-        if (error.message.includes("bottle not linked")) {
+        // 23514 = check violation, P0001 = a raise from one of our RPCs.
+        // Both mean the server will never accept this item, so retrying it
+        // forever would wedge the queue behind it.
+        const permanent =
+          error.code === "23514" ||
+          error.code === "P0001" ||
+          error.message.includes("bottle not linked");
+        if (permanent) {
           items = items.filter((i) => i.clientEventId !== item.clientEventId);
           save(items);
         }
-        continue; // network/auth issues: retry on next flush
+        continue; // otherwise assume network/auth: retry on next flush
       }
       items = items.filter((i) => i.clientEventId !== item.clientEventId);
       save(items);

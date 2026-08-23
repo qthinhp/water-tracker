@@ -58,16 +58,14 @@ export async function enablePush(): Promise<string | null> {
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return "Please sign in first.";
 
-  const { error } = await supabase.from("push_subscriptions").upsert(
-    {
-      user_id: user.id,
-      endpoint: sub.endpoint,
-      p256dh: keyToBase64(sub.getKey("p256dh")),
-      auth: keyToBase64(sub.getKey("auth")),
-      user_agent: navigator.userAgent.slice(0, 200),
-    },
-    { onConflict: "endpoint" },
-  );
+  // Via RPC: endpoints are globally unique, so when a second person signs in
+  // on the same browser their subscription must replace the first one's.
+  const { error } = await supabase.rpc("save_push_subscription", {
+    p_endpoint: sub.endpoint,
+    p_p256dh: keyToBase64(sub.getKey("p256dh")),
+    p_auth: keyToBase64(sub.getKey("auth")),
+    p_user_agent: navigator.userAgent.slice(0, 200),
+  });
   return error ? error.message : null;
 }
 

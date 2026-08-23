@@ -59,7 +59,7 @@ export default function RegisterBottle() {
           </p>
           <div className="field">
             <span className="label">Bottle name</span>
-            <input value={nickname} onChange={(e) => setNickname(e.target.value)} placeholder="e.g. Desk Bottle" required />
+            <input value={nickname} maxLength={40} onChange={(e) => setNickname(e.target.value)} placeholder="e.g. Desk Bottle" required />
           </div>
           <span className="label">How much fits inside?</span>
           <div className="chips">

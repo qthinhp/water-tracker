@@ -95,7 +95,7 @@ export default function Bottles() {
                 <>
                   <div className="field">
                     <span className="label">Name</span>
-                    <input value={draftName} onChange={(e) => setDraftName(e.target.value)} />
+                    <input value={draftName} maxLength={40} onChange={(e) => setDraftName(e.target.value)} />
                   </div>
                   <span className="label">How much you fill it to</span>
                   <div className="chips">

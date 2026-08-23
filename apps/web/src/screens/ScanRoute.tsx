@@ -185,7 +185,7 @@ function LinkBottle({ code, onLinked }: { code: string; onLinked: () => void }) 
       <form className="sticker stack" onSubmit={link}>
         <div className="field">
           <span className="label">Give it a name</span>
-          <input value={nickname} onChange={(e) => setNickname(e.target.value)} placeholder="e.g. Big Blue" required />
+          <input value={nickname} maxLength={40} onChange={(e) => setNickname(e.target.value)} placeholder="e.g. Big Blue" required />
         </div>
         <span className="label">How much do you fill it to?</span>
         <div className="chips">
